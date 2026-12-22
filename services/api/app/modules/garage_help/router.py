@@ -12,6 +12,7 @@ from app.core.responses import ApiResponse
 from app.models.garage import GarageProfile
 from app.models.garage_help import GarageHelpRequest
 from app.models.user import User
+from app.modules.notifications.service import notify
 from app.schemas.garage_help import GarageCancel, GarageDecision, GarageHelpCreate, GarageJobStatus, GarageQuote
 
 router = APIRouter(prefix="/garage-help", tags=["garage help"])
@@ -116,6 +117,7 @@ def create_garage_request(payload: GarageHelpCreate, user: User = Depends(curren
         location_label=payload.location_label.strip(),
     )
     db.add(job)
+    notify(db, garage.owner_user_id, "garage_request_received", "New Garage Help request", f"A rider requested {job.service_requested}. Review the request and send a quote.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Garage Help request sent. Wait for the garage's quote.", data=request_data(job, garage))
@@ -158,6 +160,7 @@ def submit_quote(request_id: uuid.UUID, payload: GarageQuote, user: User = Depen
     job.quote_note = payload.note.strip() if payload.note else None
     job.status = "quoted"
     job.quoted_at = datetime.now(timezone.utc)
+    notify(db, job.rider_id, "garage_quote_received", "Your garage sent a quote", f"{garage.business_name} quoted ₹{job.quote_amount_inr}. Review it before approving.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Quote sent to rider for approval", data=request_data(job, garage))
@@ -179,6 +182,7 @@ def decide_quote(request_id: uuid.UUID, payload: GarageDecision, user: User = De
         job.status = "cancelled"
         job.cancellation_reason = payload.reason or "Rider declined the quote"
     garage = db.get(GarageProfile, job.garage_id)
+    notify(db, garage.owner_user_id if garage else None, f"garage_quote_{payload.decision}", f"Rider {payload.decision}d your quote", f"The rider {payload.decision}d the quote for {job.service_requested}.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Garage quote decision saved", data=request_data(job, garage))
@@ -198,6 +202,7 @@ def update_job_status(request_id: uuid.UUID, payload: GarageJobStatus, user: Use
     job.status = payload.status
     if payload.status == "completed":
         job.completed_at = datetime.now(timezone.utc)
+    notify(db, job.rider_id, f"garage_{payload.status}", f"Garage job {payload.status.replace('_', ' ')}", f"{garage.business_name} marked your job {payload.status.replace('_', ' ')}.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message=f"Garage job marked {payload.status}", data=request_data(job, garage))
@@ -215,6 +220,7 @@ def cancel_garage_request(request_id: uuid.UUID, payload: GarageCancel, user: Us
     job.status = "cancelled"
     job.cancellation_reason = payload.reason.strip() if payload.reason else "Cancelled by rider"
     garage = db.get(GarageProfile, job.garage_id)
+    notify(db, garage.owner_user_id if garage else None, "garage_request_cancelled", "Garage Help request cancelled", "The rider cancelled this request.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Garage Help request cancelled", data=request_data(job, garage))
