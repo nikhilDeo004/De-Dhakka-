@@ -63,7 +63,7 @@ def verify_otp(payload: OTPVerify, db: Session = Depends(get_db)):
     challenge.consumed_at = now
     user = db.scalar(select(User).where(User.phone == payload.phone.strip()))
     if user is None:
-        user = User(id=uuid.uuid4(), phone=payload.phone.strip(), full_name=payload.full_name.strip(), upi_id=payload.upi_id, language=payload.language, role="member", phone_verified=True)
+        user = User(id=uuid.uuid4(), phone=payload.phone.strip(), full_name=payload.full_name.strip(), upi_id=payload.upi_id, language=payload.language, role="rider", phone_verified=True)
         db.add(user)
     else:
         user.phone_verified = True
