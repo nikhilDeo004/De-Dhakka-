@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +17,9 @@ class GarageProfile(Base):
     contact_phone: Mapped[str] = mapped_column(String(20))
     address: Mapped[str] = mapped_column(String(500))
     pincode: Mapped[str] = mapped_column(String(10))
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    service_radius_m: Mapped[int] = mapped_column(Integer, default=5000, nullable=False)
     services: Mapped[list] = mapped_column(JSONB, default=list)
     vehicle_types: Mapped[list] = mapped_column(JSONB, default=list)
     verification_status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)

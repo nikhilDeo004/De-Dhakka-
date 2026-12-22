@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class HelperSettingsUpdate(BaseModel):
@@ -16,8 +16,17 @@ class GarageRegistration(BaseModel):
     contact_phone: str = Field(min_length=10, max_length=20)
     address: str = Field(min_length=8, max_length=500)
     pincode: str = Field(min_length=6, max_length=10)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    service_radius_m: int = Field(default=5000, ge=500, le=30000)
     services: list[str] = Field(min_length=1, max_length=10)
     vehicle_types: list[str] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def coordinates_must_be_paired(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Latitude and longitude must be provided together")
+        return self
 
 
 class GarageReview(BaseModel):
