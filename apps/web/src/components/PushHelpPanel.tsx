@@ -4,7 +4,7 @@ import { Bike, CheckCircle2, LoaderCircle, MapPin, RefreshCw, ShieldCheck, Users
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 type HelpRequest = {
   id: string; issue_description: string; location_label: string; destination_label?: string | null;
-  offered_fare_inr: number; status: string; distance_m?: number; matching_radius_m?: number; effective_matching_radius_m?: number; created_at?: string;
+  offered_fare_inr: number; status: string; latitude?: number; longitude?: number; helper_location?: { latitude: number; longitude: number; updated_at: string } | null; distance_m?: number; matching_radius_m?: number; effective_matching_radius_m?: number; created_at?: string;
 };
 type Props = { accessToken: string; role: string };
 const statusCopy: Record<string, string> = {
@@ -38,6 +38,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
   const [helperTask, setHelperTask] = useState<HelpRequest | null>(null);
   const [nearby, setNearby] = useState<HelpRequest[]>([]);
   const [helperEnabled, setHelperEnabled] = useState(false);
+  const [sharingLiveLocation, setSharingLiveLocation] = useState(false);
   const [licence, setLicence] = useState("");
   const [vehicleType, setVehicleType] = useState("scooter");
   const [vehicleNumber, setVehicleNumber] = useState("");
@@ -100,6 +101,24 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
     return () => { stopped = true; if (retry) window.clearTimeout(retry); socket?.close(); };
   }, [accessToken, helperTask?.id, helperTask?.status]);
 
+  // Foreground-only helper location sharing, enabled explicitly for an accepted request.
+  useEffect(() => {
+    if (!sharingLiveLocation || !helperTask || !["accepted", "arrived"].includes(helperTask.status)) return;
+    if (!navigator.geolocation) { setError("Location is not available in this browser."); setSharingLiveLocation(false); return; }
+    let lastSentAt = 0;
+    const watchId = navigator.geolocation.watchPosition(position => {
+      const now = Date.now();
+      if (now - lastSentAt < 10000) return;
+      lastSentAt = now;
+      void api(accessToken, "/push-help/requests/" + helperTask.id + "/location", {
+        method: "PUT",
+        body: JSON.stringify({ latitude: position.coords.latitude, longitude: position.coords.longitude })
+      }).catch(e => setError(e instanceof Error ? e.message : "Could not share live location"));
+    }, () => setError("Live location permission is unavailable. You can still contact the rider."), {
+      enableHighAccuracy: true, maximumAge: 5000, timeout: 15000
+    });
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [accessToken, helperTask?.id, helperTask?.status, sharingLiveLocation]);
   // Refresh the helper's nearby list while the dashboard is open. The backend
   // continues to enforce the freshness window on the last explicitly shared location.
   useEffect(() => {
@@ -173,7 +192,8 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
       <article className="push-card">
         <div className="push-card-title"><MapPin size={19}/><h3>Madat pahije?</h3></div>
         {request && ["open", "accepted", "arrived", "in_progress"].includes(request.status) ? <div className="request-state">
-          <span className="push-status">{statusCopy[request.status] || request.status}</span><strong>{request.location_label}</strong><p>{request.issue_description}</p><p>Offer: ₹{request.offered_fare_inr}</p><p>Search radius: {request.matching_radius_m ? (request.matching_radius_m / 1000).toFixed(0) : "1"} km</p>
+          <span className="push-status">{statusCopy[request.status] || request.status}</span><strong>{request.location_label}</strong><p>{request.issue_description}</p><p>Offer: ₹{request.offered_fare_inr}</p>
+          {request.helper_location ? <div className="live-location-card"><strong>Helper location · Live</strong><span>Last update: {new Date(request.helper_location.updated_at).toLocaleTimeString()}</span><a href={"https://www.google.com/maps/dir/?api=1&origin=" + request.helper_location.latitude + "," + request.helper_location.longitude + "&destination=" + request.latitude + "," + request.longitude} target="_blank" rel="noreferrer">Open route in Google Maps ↗</a></div> : request.status === "accepted" || request.status === "arrived" ? <p className="push-note">Waiting for your helper to share live location. Call them to coordinate if needed.</p> : null}<p>Search radius: {request.matching_radius_m ? (request.matching_radius_m / 1000).toFixed(0) : "1"} km</p>
           <button className="push-button push-button-light" type="button" onClick={refreshMyRequest} disabled={busy}><RefreshCw size={15}/> Refresh status</button>
           {request.status === "open" || request.status === "accepted" || request.status === "arrived" ? <button className="push-link" type="button" onClick={cancelRequest} disabled={busy}>Cancel request</button> : null}
         </div> : <form className="push-form" onSubmit={createRequest}>
@@ -198,13 +218,14 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
         </form> : <>
           <p className="push-note"><ShieldCheck size={14}/> Helper mode is on. Refresh to share your current location and find requests within your service radius.</p>
           <button className="push-button" type="button" onClick={refreshHelper} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16}/> : <><RefreshCw size={15}/> Share location & find requests</>}</button>
-          {helperTask && ["accepted", "arrived", "in_progress"].includes(helperTask.status) ? <div className="request-state helper-task"><span className="push-status">{statusCopy[helperTask.status]}</span><strong>{helperTask.issue_description}</strong><p>{helperTask.location_label} · ₹{helperTask.offered_fare_inr}</p>{helperTask.status === "accepted" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "arrived")}>Mark arrived</button> : null}{helperTask.status === "arrived" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "in_progress")}>Start helping</button> : null}{helperTask.status === "in_progress" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "completed")}>Mark completed</button> : null}</div> : null}
+          {helperTask && ["accepted", "arrived", "in_progress"].includes(helperTask.status) ? <div className="request-state helper-task"><span className="push-status">{statusCopy[helperTask.status]}</span><strong>{helperTask.issue_description}</strong><p>{helperTask.location_label} · ₹{helperTask.offered_fare_inr}</p>
+            {helperTask.status === "accepted" || helperTask.status === "arrived" ? <button className="push-button push-button-light" type="button" onClick={() => setSharingLiveLocation(value => !value)}>{sharingLiveLocation ? "Stop sharing live location" : "Share live location with rider"}</button> : null}{helperTask.status === "accepted" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "arrived")}>Mark arrived</button> : null}{helperTask.status === "arrived" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "in_progress")}>Start helping</button> : null}{helperTask.status === "in_progress" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "completed")}>Mark completed</button> : null}</div> : null}
           <div className="nearby-list">{nearby.length ? nearby.map(item => <div className="nearby-item" key={item.id}><div><strong>{item.issue_description}</strong><span>{item.location_label} · {item.distance_m ?? "—"} m away · {((item.effective_matching_radius_m || item.matching_radius_m || 1000) / 1000).toFixed(0)} km search</span><b>₹{item.offered_fare_inr} offer</b></div><button type="button" onClick={() => accept(item.id)} disabled={busy}>Accept</button></div>) : <p className="push-empty">No requests loaded yet. Share your location to check nearby.</p>}</div>
         </>}
       </article>
     </div>
     {message && <p className="push-feedback" role="status"><CheckCircle2 size={16}/>{message}</p>}
     {error && <p className="push-error" role="alert"><XCircle size={16}/>{error}</p>}
-    <p className="push-disclaimer">Request status updates use a live WebSocket while connected; nearby helper discovery still refreshes about every 15 seconds. No background location tracking. In an emergency, call 112 first.</p>
+    <p className="push-disclaimer">Request status and opted-in helper location use a live WebSocket while connected. Helper location sharing runs only in the open page after explicit opt-in and stops when sharing is turned off or the task leaves accepted/arrived. No background location tracking. In an emergency, call 112 first.</p>
   </section>;
 }

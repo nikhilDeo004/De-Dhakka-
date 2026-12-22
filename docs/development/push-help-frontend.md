@@ -20,3 +20,12 @@ The signed-in member view includes the first Push Help web experience.
 - The helper dashboard keeps its accepted task in component state; refreshing the page loses that local task view, although the server-side assignment remains.
 - Licence fields are collected but are not independently verified. UPI payment is arranged directly and is not collected or confirmed by the API.
 - The OTP development adapter and browser session storage are not production-ready authentication infrastructure.
+
+## Live helper location (foreground-only)
+- After accepting a Push Help request, the helper can explicitly start or stop live location sharing.
+- While the accepted/arrived task is open in the browser, the page watches foreground geolocation and sends a location update at most every 10 seconds.
+- The API accepts these updates only from the assigned helper and only while the request is accepted or arrived.
+- The authenticated request WebSocket exposes a helper location only to the rider/helper participants and only when the last update is no older than 2 minutes.
+- The rider can open a Google Maps directions link from the helper's latest position to the original request location.
+- Sharing stops when the helper turns it off, the task advances beyond the travel stage, or the page closes. There is no background tracking, no location sharing before opt-in, and no guaranteed route/ETA.
+- The live location endpoint uses the existing user location columns; it does not create a permanent location history.
