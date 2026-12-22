@@ -15,6 +15,17 @@ from app.schemas.push_help import CancelRequest, LocationUpdate, PushHelpCreate,
 
 router = APIRouter(prefix="/push-help", tags=["push help"])
 REQUEST_TTL_MINUTES = 15
+INITIAL_MATCH_RADIUS_M = 1000
+MAX_MATCH_RADIUS_M = 5000
+
+def current_matching_radius(job: PushHelpRequest, now: datetime) -> int:
+    """Expand the request radius in bounded steps while it remains open."""
+    elapsed_minutes = max(0, (now - job.created_at).total_seconds() / 60) if job.created_at else 0
+    if elapsed_minutes >= 6:
+        return MAX_MATCH_RADIUS_M
+    if elapsed_minutes >= 3:
+        return 3000
+    return INITIAL_MATCH_RADIUS_M
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -34,7 +45,7 @@ def request_data(job: PushHelpRequest, include_location: bool = True) -> dict:
         "location_label": job.location_label,
         "destination_label": job.destination_label,
         "offered_fare_inr": job.offered_fare_inr,
-        "matching_radius_m": job.matching_radius_m,
+        "matching_radius_m": current_matching_radius(job, datetime.now(timezone.utc)) if job.status == "open" else job.matching_radius_m,
         "status": job.status,
         "created_at": job.created_at.isoformat() if job.created_at else None,
         "expires_at": job.expires_at.isoformat(),
@@ -76,7 +87,7 @@ def create_request(payload: PushHelpCreate, user: User = Depends(current_user), 
         location_label=payload.location_label.strip(),
         destination_label=payload.destination_label.strip() if payload.destination_label else None,
         offered_fare_inr=payload.offered_fare_inr,
-        matching_radius_m=1000,
+        matching_radius_m=INITIAL_MATCH_RADIUS_M,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=REQUEST_TTL_MINUTES),
     )
     db.add(job)
@@ -100,9 +111,11 @@ def nearby_requests(user: User = Depends(current_user), db: Session = Depends(ge
     matches = []
     for job in jobs:
         distance = distance_m(user.current_latitude, user.current_longitude, job.latitude, job.longitude)
-        if distance <= min(user.helper_radius_m, job.matching_radius_m):
+        effective_radius = min(user.helper_radius_m, current_matching_radius(job, now))
+        if distance <= effective_radius:
             item = request_data(job, include_location=False)
             item["distance_m"] = round(distance)
+            item["effective_matching_radius_m"] = effective_radius
             matches.append(item)
     return ApiResponse(message="Nearby requests loaded", data=matches)
 
@@ -126,7 +139,7 @@ def accept_request(request_id: uuid.UUID, user: User = Depends(current_user), db
     if job is None:
         raise HTTPException(status_code=404, detail="Request not found")
     distance = distance_m(user.current_latitude, user.current_longitude, job.latitude, job.longitude)
-    if user.id == job.rider_id or distance > min(user.helper_radius_m, job.matching_radius_m):
+    if user.id == job.rider_id or distance > min(user.helper_radius_m, current_matching_radius(job, now)):
         raise HTTPException(status_code=403, detail="Request is outside your eligible service radius")
     result = db.execute(update(PushHelpRequest).where(
         PushHelpRequest.id == request_id,
