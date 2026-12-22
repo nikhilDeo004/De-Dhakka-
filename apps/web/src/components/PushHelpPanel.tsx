@@ -35,6 +35,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
   const [destination, setDestination] = useState("");
   const [fare, setFare] = useState("50");
   const [request, setRequest] = useState<HelpRequest | null>(null);
+  const [helperTask, setHelperTask] = useState<HelpRequest | null>(null);
   const [nearby, setNearby] = useState<HelpRequest[]>([]);
   const [helperEnabled, setHelperEnabled] = useState(false);
   const [licence, setLicence] = useState("");
@@ -95,14 +96,14 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
   }
   async function accept(id: string) {
     await run(async () => {
-      await api(accessToken, `/push-help/requests/${id}/accept`, { method: "POST" });
-      await loadNearby(); setMessage("Request accepted. Contact and meet safely.");
+      const accepted = await api<HelpRequest>(accessToken, `/push-help/requests/${id}/accept`, { method: "POST" });
+      setHelperTask(accepted); await loadNearby(); setMessage("Request accepted. Contact and meet safely.");
     });
   }
   async function advance(id: string, status: string) {
     await run(async () => {
       const updated = await api<HelpRequest>(accessToken, `/push-help/requests/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
-      setRequest(updated); setMessage(`Request marked ${status.replace("_", " ")}.`);
+      setHelperTask(updated); setMessage(`Request marked ${status.replace("_", " ")}.`);
     });
   }
   async function refreshMyRequest() {
@@ -148,6 +149,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
         </form> : <>
           <p className="push-note"><ShieldCheck size={14}/> Helper mode is on. Refresh to share your current location and find requests within your service radius.</p>
           <button className="push-button" type="button" onClick={refreshHelper} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16}/> : <><RefreshCw size={15}/> Share location & find requests</>}</button>
+          {helperTask && ["accepted", "arrived", "in_progress"].includes(helperTask.status) ? <div className="request-state helper-task"><span className="push-status">{statusCopy[helperTask.status]}</span><strong>{helperTask.issue_description}</strong><p>{helperTask.location_label} · ₹{helperTask.offered_fare_inr}</p>{helperTask.status === "accepted" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "arrived")}>Mark arrived</button> : null}{helperTask.status === "arrived" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "in_progress")}>Start helping</button> : null}{helperTask.status === "in_progress" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "completed")}>Mark completed</button> : null}</div> : null}
           <div className="nearby-list">{nearby.length ? nearby.map(item => <div className="nearby-item" key={item.id}><div><strong>{item.issue_description}</strong><span>{item.location_label} · {item.distance_m ?? "—"} m away</span><b>₹{item.offered_fare_inr} offer</b></div><button type="button" onClick={() => accept(item.id)} disabled={busy}>Accept</button></div>) : <p className="push-empty">No requests loaded yet. Share your location to check nearby.</p>}</div>
         </>}
       </article>
