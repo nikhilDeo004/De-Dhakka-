@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_roles
 from app.core.database import get_db
 from app.core.responses import ApiResponse
+from app.models.admin_action import AdminAction
 from app.models.garage import GarageProfile
 from app.models.safety import SafetyIncident
 from app.models.user import User
@@ -53,6 +54,7 @@ def moderate_member(member_id: uuid.UUID, payload: MemberModeration, admin: User
     if not payload.is_active and not member.is_active:
         return ApiResponse(message="Member is already suspended", data={"id": str(member.id), "is_active": False})
     member.is_active = payload.is_active
+    db.add(AdminAction(admin_user_id=admin.id, action_type="member_status_changed", target_type="user", target_id=str(member.id), reason=payload.reason, details={"is_active": payload.is_active}))
     db.commit()
     return ApiResponse(message="Member status updated", data={
         "id": str(member.id), "full_name": member.full_name, "is_active": member.is_active,
@@ -71,6 +73,7 @@ def review_incident(incident_id: uuid.UUID, payload: IncidentReview, admin: User
     incident.review_note = payload.review_note
     incident.reviewed_by = admin.id
     incident.reviewed_at = datetime.now(timezone.utc)
+    db.add(AdminAction(admin_user_id=admin.id, action_type="safety_incident_reviewed", target_type="safety_incident", target_id=str(incident.id), reason=payload.review_note or "Incident status updated", details={"status": payload.status}))
     db.commit()
     db.refresh(incident)
     return ApiResponse(message="Safety incident review updated", data={
