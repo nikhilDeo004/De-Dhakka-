@@ -1,6 +1,7 @@
-import uuid\n\nfrom fastapi import Depends, HTTPException
+import uuid
+
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -17,8 +18,9 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         payload = decode_token(credentials.credentials)
         if payload.get("type") != "access":
             raise ValueError("Invalid token")
-        user = db.get(User, uuid.UUID(payload.get("sub")))
-    except (ValueError, JWTError):
+        user_id = uuid.UUID(payload["sub"])
+        user = db.get(User, user_id)
+    except (ValueError, KeyError, TypeError):
         user = None
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
