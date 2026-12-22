@@ -12,6 +12,7 @@ from app.core.responses import ApiResponse
 from app.models.push_help import PushHelpRequest
 from app.models.user import User
 from app.modules.push_help.matching import current_matching_radius, effective_request_status
+from app.modules.notifications.service import notify
 from app.schemas.push_help import CancelRequest, LocationUpdate, PushHelpCreate, StatusUpdate
 
 router = APIRouter(prefix="/push-help", tags=["push help"])
@@ -142,6 +143,7 @@ def accept_request(request_id: uuid.UUID, user: User = Depends(current_user), db
     if result.rowcount != 1:
         db.rollback()
         raise HTTPException(status_code=409, detail="This request has already been accepted, cancelled or expired")
+    notify(db, job.rider_id, "push_helper_accepted", "A helper accepted your request", "Your Push Help request has a helper. Coordinate safely.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Request accepted. Contact and meet safely.", data=request_data(job))
@@ -166,6 +168,7 @@ def update_status(request_id: uuid.UUID, payload: StatusUpdate, user: User = Dep
         job.started_at = now
     elif payload.status == "completed":
         job.completed_at = now
+    notify(db, job.rider_id, f"push_{payload.status}", f"Push Help: {payload.status.replace('_', ' ')}", f"Your helper marked the request {payload.status.replace('_', ' ')}.", {"request_id": str(job.id)})
     db.commit()
     db.refresh(job)
     return ApiResponse(message=f"Request marked {payload.status}", data=request_data(job))
@@ -184,5 +187,7 @@ def cancel_request(request_id: uuid.UUID, payload: CancelRequest, user: User = D
         raise HTTPException(status_code=409, detail="A request cannot be cancelled after help has started or finished")
     job.status = "cancelled"
     job.cancellation_reason = payload.reason
+    if job.helper_id:
+        notify(db, job.helper_id, "push_cancelled", "Push Help request cancelled", "The rider cancelled the request.", {"request_id": str(job.id)})
     db.commit()
     return ApiResponse(message="Push Help request cancelled", data=request_data(job))
