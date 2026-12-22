@@ -1,3 +1,4 @@
+import AuthPanel from "./components/AuthPanel";
 import { ArrowDownRight, ArrowRight, Bike, CircleHelp, MapPin, ShieldCheck, Wrench } from "lucide-react";
 
 const features = [
@@ -27,7 +28,7 @@ function App() {
           <a href="#community">Our scene</a>
           <a href="#safety">Safety</a>
         </div>
-        <a className="nav-cta" href="#help">Join the crew <ArrowRight size={16} /></a>
+        <a className="nav-cta" href="#join">Join the crew <ArrowRight size={16} /></a>
       </nav>
 
       <section className="hero wrap" id="help">
@@ -58,6 +59,8 @@ function App() {
         </div>
         <div className="hero-bottom"><span>01 / COMMUNITY FIRST</span><span>MADE FOR THE STREETS, BUILT ON TRUST ↗</span></div>
       </section>
+
+      <AuthPanel />
 
       <section className="intro wrap" id="how">
         <div className="section-kicker">THE IDEA IS SIMPLE <span>✳</span></div>
