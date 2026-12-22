@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user, require_roles
 from app.core.database import get_db
 from app.core.responses import ApiResponse
+from app.models.admin_action import AdminAction
 from app.models.garage import GarageProfile
 from app.models.user import User
 from app.schemas.members import GarageRegistration, GarageReview, HelperSettingsUpdate
@@ -105,7 +106,7 @@ def pending_garages(_: User = Depends(require_roles("admin")), db: Session = Dep
 
 
 @router.patch("/admin/garages/{garage_id}", response_model=ApiResponse[dict])
-def review_garage(garage_id: str, payload: GarageReview, _: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+def review_garage(garage_id: str, payload: GarageReview, admin: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
     garage = db.scalar(select(GarageProfile).where(GarageProfile.id == garage_id))
     if garage is None:
         raise HTTPException(status_code=404, detail="Garage application not found")
@@ -116,6 +117,7 @@ def review_garage(garage_id: str, payload: GarageReview, _: User = Depends(requi
         owner.role = "garage"
     elif owner.role == "garage":
         owner.role = "rider"
+    db.add(AdminAction(admin_user_id=admin.id, action_type="garage_application_reviewed", target_type="garage", target_id=str(garage.id), reason=payload.note or f"Garage {payload.decision}", details={"decision": payload.decision, "owner_user_id": str(owner.id)}))
     db.commit()
     db.refresh(garage)
     return ApiResponse(message="Garage application reviewed", data=garage_data(garage))
