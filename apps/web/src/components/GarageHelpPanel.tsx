@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { CheckCircle2, LoaderCircle, MapPin, RefreshCw, ShieldCheck, Wrench, XCircle } from "lucide-react";
+import { CheckCircle2, MapPin, RefreshCw, ShieldCheck, Wrench, XCircle } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 type Garage = { id: string; business_name: string; address: string; pincode: string; services: string[]; vehicle_types: string[]; distance_m: number };
