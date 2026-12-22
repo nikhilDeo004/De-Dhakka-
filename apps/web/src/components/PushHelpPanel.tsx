@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Bike, CheckCircle2, LoaderCircle, MapPin, RefreshCw, ShieldCheck, Users, XCircle } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -69,7 +69,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
     try { await action(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong"); }
     finally { setBusy(false); }
   }
-  async function createRequest(event: React.FormEvent<HTMLFormElement>) {
+  async function createRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await run(async () => {
       const coords = await locate();
