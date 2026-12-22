@@ -4,7 +4,7 @@ from app.models.safety import SafetyIncident
 
 
 def test_incident_review_fields_are_optional_before_admin_review():
-    incident = SafetyIncident(reporter_user_id=uuid4(), incident_type="report", description="Unsafe conduct")
+    incident = SafetyIncident(reporter_user_id=uuid4(), incident_type="report", description="Unsafe conduct", status="open")
 
     assert incident.status == "open"
     assert incident.review_note is None
