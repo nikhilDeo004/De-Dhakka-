@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, LoaderCircle, ShieldCheck } from "lucide-react";
+import PushHelpPanel from "./PushHelpPanel";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
@@ -33,10 +34,12 @@ export default function AuthPanel() {
   const [message, setMessage] = useState("");
   const [devCode, setDevCode] = useState("");
   const [member, setMember] = useState<Member | null>(null);
+  const [accessToken, setAccessToken] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
 
   function saveSession(data: { tokens: AuthResult; user: Member }) {
     sessionStorage.setItem("dd_access_token", data.tokens.access_token);
+    setAccessToken(data.tokens.access_token);
     sessionStorage.setItem("dd_refresh_token", data.tokens.refresh_token);
     setMember(data.user);
     setStage("signed");
@@ -141,7 +144,9 @@ export default function AuthPanel() {
             <p className="eyebrow">WELCOME, BHIDU</p>
             <h3>{member.full_name}</h3>
             <p>You're signed in as a {member.role}. Ek dhakka, anek dost!</p>
+            <button type="button" className="auth-back" onClick={() => { sessionStorage.removeItem("dd_access_token"); sessionStorage.removeItem("dd_refresh_token"); setAccessToken(""); setMember(null); setStage("details"); }}>Sign out</button>
           </div>
+          <PushHelpPanel accessToken={accessToken} role={member.role} />
         ) : (
           <>
             <div className="auth-card-head"><span>DE DHAKKA! / MEMBER ACCESS</span><span>✳</span></div>
