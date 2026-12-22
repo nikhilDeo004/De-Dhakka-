@@ -63,32 +63,41 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
   }, [accessToken]);
 
   useEffect(() => { void loadProfile(); }, [loadProfile]);
-  // Poll request state while a rider request is active. This is periodic refresh,
-  // not a persistent socket or background location tracking.
+  // Authenticated WebSocket updates replace the previous 10-second status polling.
   useEffect(() => {
     if (!request || !["open", "accepted", "arrived", "in_progress"].includes(request.status)) return;
-    const timer = window.setInterval(async () => {
-      try {
-        const latest = await api<HelpRequest>(accessToken, `/push-help/requests/${request.id}`);
-        setRequest(latest);
-      } catch {
-        // Keep the last known state visible; the user can still refresh manually.
-      }
-    }, 10000);
-    return () => window.clearInterval(timer);
+    let socket: WebSocket | null = null;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      const wsBase = API.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "");
+      socket = new WebSocket(`${wsBase}/ws/push-help/requests/${request.id}`);
+      socket.onopen = () => socket?.send(JSON.stringify({ access_token: accessToken }));
+      socket.onmessage = event => {
+        try { const payload = JSON.parse(event.data); if (payload.type === "request.updated") setRequest(payload.data as HelpRequest); } catch { /* ignore malformed frames */ }
+      };
+      socket.onclose = event => { if (!stopped && ![1000, 4401, 4403, 4404].includes(event.code)) retry = window.setTimeout(connect, 3000); };
+    };
+    connect();
+    return () => { stopped = true; if (retry) window.clearTimeout(retry); socket?.close(); };
   }, [accessToken, request?.id, request?.status]);
 
   useEffect(() => {
     if (!helperTask || !["accepted", "arrived", "in_progress"].includes(helperTask.status)) return;
-    const timer = window.setInterval(async () => {
-      try {
-        const latest = await api<HelpRequest>(accessToken, `/push-help/requests/${helperTask.id}`);
-        setHelperTask(latest);
-      } catch {
-        // Preserve last known assignment state if a temporary refresh fails.
-      }
-    }, 10000);
-    return () => window.clearInterval(timer);
+    let socket: WebSocket | null = null;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      const wsBase = API.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "");
+      socket = new WebSocket(`${wsBase}/ws/push-help/requests/${helperTask.id}`);
+      socket.onopen = () => socket?.send(JSON.stringify({ access_token: accessToken }));
+      socket.onmessage = event => {
+        try { const payload = JSON.parse(event.data); if (payload.type === "request.updated") setHelperTask(payload.data as HelpRequest); } catch { /* ignore malformed frames */ }
+      };
+      socket.onclose = () => { if (!stopped) retry = window.setTimeout(connect, 3000); };
+    };
+    connect();
+    return () => { stopped = true; if (retry) window.clearTimeout(retry); socket?.close(); };
   }, [accessToken, helperTask?.id, helperTask?.status]);
 
   // Refresh the helper's nearby list while the dashboard is open. The backend
@@ -196,6 +205,6 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
     </div>
     {message && <p className="push-feedback" role="status"><CheckCircle2 size={16}/>{message}</p>}
     {error && <p className="push-error" role="alert"><XCircle size={16}/>{error}</p>}
-    <p className="push-disclaimer">Request status refreshes about every 10 seconds and nearby requests about every 15 seconds while this screen is open. No background location tracking or push notifications yet. In an emergency, call 112 first.</p>
+    <p className="push-disclaimer">Request status updates use a live WebSocket while connected; nearby helper discovery still refreshes about every 15 seconds. No background location tracking. In an emergency, call 112 first.</p>
   </section>;
 }
