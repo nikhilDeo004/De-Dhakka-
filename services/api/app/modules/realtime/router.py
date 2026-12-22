@@ -1,10 +1,12 @@
 import asyncio
 import json
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.security import decode_token
 from app.models.garage import GarageProfile
@@ -24,26 +26,50 @@ async def authenticated_user(websocket: WebSocket, db: Session) -> tuple[User, i
         claims = decode_token(token)
         if claims.get("type") != "access":
             return None
-        user_id = uuid.UUID(claims["sub"])
-        user = db.get(User, user_id)
-        expiry = int(claims["exp"])\n        return (user, expiry) if user and user.is_active else None
+        user = db.get(User, uuid.UUID(claims["sub"]))
+        expiry = int(claims["exp"])
+        return (user, expiry) if user and user.is_active else None
     except (asyncio.TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         return None
 
 
+async def accept_authenticated(websocket: WebSocket, db: Session) -> tuple[User, int] | None:
+    origin = websocket.headers.get("origin")
+    if origin and origin not in settings.allowed_origins:
+        await websocket.close(code=4403, reason="Origin not allowed")
+        return None
+    await websocket.accept()
+    identity = await authenticated_user(websocket, db)
+    if identity is None:
+        await websocket.close(code=4401, reason="Authentication failed")
+    return identity
+
+
+async def session_is_active(websocket: WebSocket, db: Session, user_id: uuid.UUID, token_expiry: int) -> bool:
+    if datetime.now(timezone.utc).timestamp() >= token_expiry:
+        await websocket.close(code=4401, reason="Access token expired")
+        return False
+    db.expire_all()
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        await websocket.close(code=4401, reason="Account is inactive")
+        return False
+    return True
+
+
 @router.websocket("/ws/push-help/requests/{request_id}")
 async def watch_push_request(websocket: WebSocket, request_id: uuid.UUID):
-    await websocket.accept()
     db = SessionLocal()
     try:
-        user = await authenticated_user(websocket, db)
-        if user is None:
-            await websocket.close(code=4401, reason="Authentication failed")
+        identity = await accept_authenticated(websocket, db)
+        if identity is None:
             return
+        user, token_expiry = identity
         previous = None
         last_heartbeat = asyncio.get_running_loop().time()
         while True:
-            db.expire_all()
+            if not await session_is_active(websocket, db, user.id, token_expiry):
+                return
             job = db.get(PushHelpRequest, request_id)
             if job is None:
                 await websocket.close(code=4404, reason="Request not found")
@@ -79,17 +105,17 @@ async def watch_push_request(websocket: WebSocket, request_id: uuid.UUID):
 
 @router.websocket("/ws/garage-help/requests/{request_id}")
 async def watch_garage_request(websocket: WebSocket, request_id: uuid.UUID):
-    await websocket.accept()
     db = SessionLocal()
     try:
-        user = await authenticated_user(websocket, db)
-        if user is None:
-            await websocket.close(code=4401, reason="Authentication failed")
+        identity = await accept_authenticated(websocket, db)
+        if identity is None:
             return
+        user, token_expiry = identity
         previous = None
         last_heartbeat = asyncio.get_running_loop().time()
         while True:
-            db.expire_all()
+            if not await session_is_active(websocket, db, user.id, token_expiry):
+                return
             job = db.get(GarageHelpRequest, request_id)
             if job is None:
                 await websocket.close(code=4404, reason="Request not found")
