@@ -22,7 +22,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://dedhakka:local_dev_only_change_me@db:5432/dedhakka}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}\n      SECRET_KEY: ${SECRET_KEY:-dev_only_change_this_secret_key_please_32_chars}\n      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}\n      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-20}\n      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}\n      OTP_EXPIRY_MINUTES: ${OTP_EXPIRY_MINUTES:-5}\n      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}\n      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
       - "8000:8000"
     volumes:
