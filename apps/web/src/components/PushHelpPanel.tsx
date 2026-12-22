@@ -78,6 +78,19 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
     return () => window.clearInterval(timer);
   }, [accessToken, request?.id, request?.status]);
 
+  useEffect(() => {
+    if (!helperTask || !["accepted", "arrived", "in_progress"].includes(helperTask.status)) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const latest = await api<HelpRequest>(accessToken, `/push-help/requests/${helperTask.id}`);
+        setHelperTask(latest);
+      } catch {
+        // Preserve last known assignment state if a temporary refresh fails.
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [accessToken, helperTask?.id, helperTask?.status]);
+
   // Refresh the helper's nearby list while the dashboard is open. The backend
   // continues to enforce the freshness window on the last explicitly shared location.
   useEffect(() => {
