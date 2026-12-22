@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user
@@ -58,9 +58,13 @@ def update_helper_location(payload: LocationUpdate, user: User = Depends(current
 
 @router.post("/requests", response_model=ApiResponse[dict])
 def create_request(payload: PushHelpCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
     active = db.scalar(select(PushHelpRequest).where(
         PushHelpRequest.rider_id == user.id,
-        PushHelpRequest.status.in_(["open", "accepted", "arrived", "in_progress"]),
+        or_(
+            PushHelpRequest.status.in_(["accepted", "arrived", "in_progress"]),
+            and_(PushHelpRequest.status == "open", PushHelpRequest.expires_at > now),
+        ),
     ))
     if active:
         raise HTTPException(status_code=409, detail="You already have an active Push Help request")
@@ -85,9 +89,9 @@ def create_request(payload: PushHelpCreate, user: User = Depends(current_user), 
 def nearby_requests(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not user.helper_enabled:
         raise HTTPException(status_code=403, detail="Enable helper mode to view nearby requests")
-    if user.current_latitude is None or user.current_longitude is None:
-        raise HTTPException(status_code=422, detail="Share your current location to find nearby requests")
     now = datetime.now(timezone.utc)
+    if user.current_latitude is None or user.current_longitude is None or user.location_updated_at is None or now - user.location_updated_at > timedelta(minutes=15):
+        raise HTTPException(status_code=422, detail="Share a fresh location to find nearby requests")
     jobs = db.scalars(select(PushHelpRequest).where(
         PushHelpRequest.status == "open",
         PushHelpRequest.expires_at > now,
@@ -115,15 +119,15 @@ def get_request(request_id: uuid.UUID, user: User = Depends(current_user), db: S
 
 @router.post("/requests/{request_id}/accept", response_model=ApiResponse[dict])
 def accept_request(request_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if not user.helper_enabled or user.current_latitude is None or user.current_longitude is None:
-        raise HTTPException(status_code=403, detail="Enable helper mode and share your location first")
+    now = datetime.now(timezone.utc)
+    if not user.helper_enabled or user.current_latitude is None or user.current_longitude is None or user.location_updated_at is None or now - user.location_updated_at > timedelta(minutes=15):
+        raise HTTPException(status_code=403, detail="Enable helper mode and share a fresh location first")
     job = db.get(PushHelpRequest, request_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Request not found")
     distance = distance_m(user.current_latitude, user.current_longitude, job.latitude, job.longitude)
     if user.id == job.rider_id or distance > min(user.helper_radius_m, job.matching_radius_m):
         raise HTTPException(status_code=403, detail="Request is outside your eligible service radius")
-    now = datetime.now(timezone.utc)
     result = db.execute(update(PushHelpRequest).where(
         PushHelpRequest.id == request_id,
         PushHelpRequest.status == "open",
