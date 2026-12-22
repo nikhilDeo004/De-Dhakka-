@@ -63,6 +63,33 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
   }, [accessToken]);
 
   useEffect(() => { void loadProfile(); }, [loadProfile]);
+  // Poll request state while a rider request is active. This is periodic refresh,
+  // not a persistent socket or background location tracking.
+  useEffect(() => {
+    if (!request || !["open", "accepted", "arrived", "in_progress"].includes(request.status)) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const latest = await api<HelpRequest>(accessToken, `/push-help/requests/${request.id}`);
+        setRequest(latest);
+      } catch {
+        // Keep the last known state visible; the user can still refresh manually.
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [accessToken, request?.id, request?.status]);
+
+  // Refresh the helper's nearby list while the dashboard is open. The backend
+  // continues to enforce the freshness window on the last explicitly shared location.
+  useEffect(() => {
+    if (!helperEnabled) return;
+    const timer = window.setInterval(() => {
+      void api<HelpRequest[]>(accessToken, "/push-help/nearby")
+        .then(setNearby)
+        .catch(() => undefined);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [accessToken, helperEnabled]);
+
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
@@ -156,6 +183,6 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
     </div>
     {message && <p className="push-feedback" role="status"><CheckCircle2 size={16}/>{message}</p>}
     {error && <p className="push-error" role="alert"><XCircle size={16}/>{error}</p>}
-    <p className="push-disclaimer">No live tracking or push notifications yet. Refresh to check updates. In an emergency, call 112 first.</p>
+    <p className="push-disclaimer">Request status refreshes about every 10 seconds and nearby requests about every 15 seconds while this screen is open. No background location tracking or push notifications yet. In an emergency, call 112 first.</p>
   </section>;
 }
