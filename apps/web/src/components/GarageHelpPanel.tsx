@@ -27,7 +27,7 @@ export default function GarageHelpPanel({ accessToken, role }: Props) {
   const [issue, setIssue] = useState("");
   const [locationLabel, setLocationLabel] = useState("");
   const [request, setRequest] = useState<Job | null>(null);
-  const [incoming, setIncoming] = useState<Job[]>([]);
+  const [incoming, setIncoming] = useState<Job[]>([]);\n  const [myJobs, setMyJobs] = useState<Job[]>([]);
   const [quoteAmounts, setQuoteAmounts] = useState<Record<string, string>>({});
   const [quoteNotes, setQuoteNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
