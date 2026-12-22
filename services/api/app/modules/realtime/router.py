@@ -84,6 +84,11 @@ async def watch_push_request(websocket: WebSocket, request_id: uuid.UUID):
                 "destination_label": job.destination_label, "offered_fare_inr": job.offered_fare_inr,
                 "status": job.status, "latitude": job.latitude, "longitude": job.longitude,
                 "expires_at": job.expires_at.isoformat(),
+                "helper_location": ({
+                    "latitude": db.get(User, job.helper_id).current_latitude,
+                    "longitude": db.get(User, job.helper_id).current_longitude,
+                    "updated_at": db.get(User, job.helper_id).location_updated_at.isoformat(),
+                } if job.helper_id and db.get(User, job.helper_id) and db.get(User, job.helper_id).current_latitude is not None and db.get(User, job.helper_id).location_updated_at and (datetime.now(timezone.utc) - db.get(User, job.helper_id).location_updated_at).total_seconds() <= 120 else None),
             }
             signature = json.dumps(state, sort_keys=True)
             if signature != previous:
