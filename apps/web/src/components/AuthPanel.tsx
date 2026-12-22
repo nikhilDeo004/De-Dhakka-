@@ -6,7 +6,21 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
 type AuthResult = { access_token: string; refresh_token: string; token_type: string };
 type Member = { id: string; full_name: string; phone: string | null; role: string };
-declare global { interface Window { google?: { accounts: { id: { initialize: (config: { client_id: string; callback: (response: { credential: string }) => void }) => void; renderButton: (element: HTMLElement, options: Record<string, string>) => void } } } }
+type GoogleCredential = { credential: string };
+type GoogleButtonOptions = { theme: string; size: string; shape: string; text: string; width: string };
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: { client_id: string; callback: (response: GoogleCredential) => void }) => void;
+          renderButton: (element: HTMLElement, options: GoogleButtonOptions) => void;
+        };
+      };
+    };
+  }
+}
 
 export default function AuthPanel() {
   const [phone, setPhone] = useState("");
@@ -24,7 +38,9 @@ export default function AuthPanel() {
   function saveSession(data: { tokens: AuthResult; user: Member }) {
     sessionStorage.setItem("dd_access_token", data.tokens.access_token);
     sessionStorage.setItem("dd_refresh_token", data.tokens.refresh_token);
-    setMember(data.user); setStage("signed"); setMessage("Zhala! You're part of the crew.");
+    setMember(data.user);
+    setStage("signed");
+    setMessage("Zhala! You're part of the crew.");
   }
 
   useEffect(() => {
@@ -42,67 +58,126 @@ export default function AuthPanel() {
     const target = document.getElementById("google-signin-button");
     if (!googleReady || !target || !window.google) return;
     target.replaceChildren();
-    window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async ({ credential }) => {
-      setBusy(true); setMessage("");
-      try {
-        const response = await fetch(`${API}/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential }) });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.message || body.detail || "Google sign-in failed");
-        saveSession(body.data);
-      } catch (error) { setMessage(error instanceof Error ? error.message : "Google sign-in failed"); }
-      finally { setBusy(false); }
-    }});
-    window.google.accounts.id.renderButton(target, { theme: "outline", size: "large", shape: "pill", text: "continue_with", width: "280" });
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: async (credentialResponse: GoogleCredential) => {
+        setBusy(true);
+        setMessage("");
+        try {
+          const response = await fetch(`${API}/auth/google`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ credential: credentialResponse.credential })
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.message || body.detail || "Google sign-in failed");
+          saveSession(body.data);
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : "Google sign-in failed");
+        } finally {
+          setBusy(false);
+        }
+      }
+    });
+    window.google.accounts.id.renderButton(target, {
+      theme: "outline", size: "large", shape: "pill", text: "continue_with", width: "280"
+    });
   }, [googleReady]);
 
-  async function requestCode(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+  async function requestCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
     try {
-      const response = await fetch(`${API}/auth/otp/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
+      const response = await fetch(`${API}/auth/otp/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone })
+      });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || body.detail || "Could not send OTP");
-      setDevCode(body.data?.development_code || ""); setStage("verify"); setMessage("OTP path ready. Check your SMS.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Something went wrong"); }
-    finally { setBusy(false); }
+      setDevCode(body.data?.development_code || "");
+      setStage("verify");
+      setMessage("OTP path ready. Check your SMS.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function verifyCode(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage("");
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
     try {
-      const response = await fetch(`${API}/auth/otp/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code, full_name: name, upi_id: upi || null, language }) });
+      const response = await fetch(`${API}/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, code, full_name: name, upi_id: upi || null, language })
+      });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || body.detail || "OTP verification failed");
       saveSession(body.data);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Something went wrong"); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <section className="auth-section wrap" id="join">
-    <div className="auth-copy"><p className="eyebrow">JOIN THE LOCAL CREW ✳</p><h2>Madat karaychi?<br/><span>Ki madat ghaychi?</span></h2><p>One account. Two ways to show up. Sign in with your phone or Google to get started.</p><div className="auth-trust"><ShieldCheck size={19}/> Your details stay tied to your account. Meet safely and call 112 in an emergency.</div></div>
-    <div className="auth-card">
-      {stage === "signed" && member ? <div className="auth-success"><CheckCircle2 size={38}/><p className="eyebrow">WELCOME, BHIDU</p><h3>{member.full_name}</h3><p>You're signed in as a {member.role}. Ek dhakka, anek dost!</p></div> : <>
-        <div className="auth-card-head"><span>DE DHAKKA! / MEMBER ACCESS</span><span>✳</span></div>
-        <h3>{stage === "details" ? "Chal, join kar!" : "OTP tak, bhidu."}</h3>
-        {stage === "details" ? <>
-          <div id="google-signin-button" className="google-signin">{GOOGLE_CLIENT_ID ? (googleReady ? "" : "Loading Google sign-in…") : "Google sign-in setup pending"}</div>
-          <div className="auth-divider"><span>OR USE YOUR PHONE</span></div>
-          <form onSubmit={requestCode} className="auth-form">
-            <label>YOUR NAME<input required minLength={2} value={name} onChange={e=>setName(e.target.value)} placeholder="What should we call you?"/></label>
-            <label>MOBILE NUMBER<input required type="tel" inputMode="tel" minLength={10} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 98765 43210"/></label>
-            <label>UPI ID <small>Optional — for helper payments</small><input value={upi} onChange={e=>setUpi(e.target.value)} placeholder="name@upi"/></label>
-            <label>LANGUAGE<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="mix">English + Marathi mix</option><option value="en">English</option></select></label>
-            <button className="button button-dark auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>Send OTP <ArrowRight size={17}/></>}</button>
-          </form>
-        </> : <form onSubmit={verifyCode} className="auth-form">
-          <p className="auth-hint">We sent a code to <strong>{phone}</strong>. Enter it below.</p>
-          <label>6-DIGIT OTP<input required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} placeholder="••••••"/></label>
-          {devCode && <p className="dev-code">Local dev OTP: <strong>{devCode}</strong></p>}
-          <button className="button button-dark auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>Verify & join <ArrowRight size={17}/></>}</button>
-          <button type="button" className="auth-back" onClick={()=>{setStage("details");setMessage("");}}>Change number</button>
-        </form>}
-        {message && <p className="auth-message" role="status">{message}</p>}
-        <p className="auth-legal">By continuing, you agree to use De Dhakka responsibly. Account creation currently uses phone OTP or verified Google sign-in.</p>
-      </>}
-    </div>
-  </section>;
+  return (
+    <section className="auth-section wrap" id="join">
+      <div className="auth-copy">
+        <p className="eyebrow">JOIN THE LOCAL CREW ✳</p>
+        <h2>Madat karaychi?<br /><span>Ki madat ghaychi?</span></h2>
+        <p>One account. Two ways to show up. Sign in with your phone or Google to get started.</p>
+        <div className="auth-trust"><ShieldCheck size={19} /> Your details stay tied to your account. Meet safely and call 112 in an emergency.</div>
+      </div>
+      <div className="auth-card">
+        {stage === "signed" && member ? (
+          <div className="auth-success">
+            <CheckCircle2 size={38} />
+            <p className="eyebrow">WELCOME, BHIDU</p>
+            <h3>{member.full_name}</h3>
+            <p>You're signed in as a {member.role}. Ek dhakka, anek dost!</p>
+          </div>
+        ) : (
+          <>
+            <div className="auth-card-head"><span>DE DHAKKA! / MEMBER ACCESS</span><span>✳</span></div>
+            <h3>{stage === "details" ? "Chal, join kar!" : "OTP tak, bhidu."}</h3>
+            {stage === "details" ? (
+              <>
+                <div id="google-signin-button" className="google-signin">
+                  {GOOGLE_CLIENT_ID ? (googleReady ? "" : "Loading Google sign-in…") : "Google sign-in setup pending"}
+                </div>
+                <div className="auth-divider"><span>OR USE YOUR PHONE</span></div>
+                <form onSubmit={requestCode} className="auth-form">
+                  <label>YOUR NAME<input required minLength={2} value={name} onChange={event => setName(event.target.value)} placeholder="What should we call you?" /></label>
+                  <label>MOBILE NUMBER<input required type="tel" inputMode="tel" minLength={10} maxLength={20} value={phone} onChange={event => setPhone(event.target.value)} placeholder="+91 98765 43210" /></label>
+                  <label>UPI ID <small>Optional — for helper payments</small><input value={upi} onChange={event => setUpi(event.target.value)} placeholder="name@upi" /></label>
+                  <label>LANGUAGE<select value={language} onChange={event => setLanguage(event.target.value)}><option value="mix">English + Marathi mix</option><option value="en">English</option></select></label>
+                  <button className="button button-dark auth-submit" disabled={busy}>
+                    {busy ? <LoaderCircle className="spin" size={17} /> : <>Send OTP <ArrowRight size={17} /></>}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <form onSubmit={verifyCode} className="auth-form">
+                <p className="auth-hint">We sent a code to <strong>{phone}</strong>. Enter it below.</p>
+                <label>6-DIGIT OTP<input required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} placeholder="••••••" /></label>
+                {devCode && <p className="dev-code">Local dev OTP: <strong>{devCode}</strong></p>}
+                <button className="button button-dark auth-submit" disabled={busy}>
+                  {busy ? <LoaderCircle className="spin" size={17} /> : <>Verify & join <ArrowRight size={17} /></>}
+                </button>
+                <button type="button" className="auth-back" onClick={() => { setStage("details"); setMessage(""); }}>Change number</button>
+              </form>
+            )}
+            {message && <p className="auth-message" role="status">{message}</p>}
+            <p className="auth-legal">By continuing, you agree to use De Dhakka responsibly. Account creation currently uses phone OTP or verified Google sign-in.</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
