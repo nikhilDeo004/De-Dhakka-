@@ -8,7 +8,7 @@ on:
 
 jobs:
   api:
-    name: API syntax check
+    name: API syntax and unit tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,7 +24,7 @@ jobs:
       - run: python -m compileall -q app
       - run: python -c "from app.main import app; print(app.title)"
       - run: alembic -c alembic.ini heads
-
+      - run: pytest -q
   web:
     name: Frontend production build
     runs-on: ubuntu-latest
