@@ -62,6 +62,7 @@ export default function AdminOperationsPanel({ accessToken }: { accessToken: str
         <p className="admin-disclaimer">Admin accounts cannot be suspended here. Member suspensions block access but do not delete account data.</p>
       </div>
     </div>
+    <div className="admin-ops-card admin-audit-card"><h3><ClipboardList size={18}/> Recent admin actions</h3>{actions.length ? actions.slice(0,20).map(item => <article className="admin-entry" key={item.id}><strong>{item.action_type.replace(/_/g, " ")}</strong><small>{item.target_type} · {new Date(item.created_at).toLocaleString()}</small><p>{item.reason}</p></article>) : <p className="admin-empty">No admin actions recorded yet.</p>}</div>
     {message && <p className="admin-feedback" role="status">{message}</p>}{error && <p className="admin-error" role="alert">{error}</p>}
   </section>;
 }
