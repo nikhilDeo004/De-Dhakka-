@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, LoaderCircle, ShieldCheck } from "lucide-reac
 import PushHelpPanel from "./PushHelpPanel";
 import GarageHelpPanel from "./GarageHelpPanel";
 import NotificationsInbox from "./NotificationsInbox";
+import SafetyPanel from "./SafetyPanel";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
@@ -150,6 +151,7 @@ export default function AuthPanel() {
             <button type="button" className="auth-back" onClick={() => { sessionStorage.removeItem("dd_access_token"); sessionStorage.removeItem("dd_refresh_token"); setAccessToken(""); setMember(null); setStage("details"); }}>Sign out</button>
           </div>
           <NotificationsInbox accessToken={accessToken} />
+          <SafetyPanel accessToken={accessToken} />
           <PushHelpPanel accessToken={accessToken} role={member.role} />
           <GarageHelpPanel accessToken={accessToken} role={member.role} />
           </>
