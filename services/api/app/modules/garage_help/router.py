@@ -218,3 +218,18 @@ def cancel_garage_request(request_id: uuid.UUID, payload: GarageCancel, user: Us
     db.commit()
     db.refresh(job)
     return ApiResponse(message="Garage Help request cancelled", data=request_data(job, garage))
+
+
+@router.get("/jobs/mine", response_model=ApiResponse[list[dict]])
+def my_garage_jobs(user: User = Depends(require_roles("garage")), db: Session = Depends(get_db)):
+    garage = db.scalar(select(GarageProfile).where(
+        GarageProfile.owner_user_id == user.id,
+        GarageProfile.verification_status == "verified",
+    ))
+    if garage is None:
+        raise HTTPException(status_code=403, detail="A verified garage profile is required")
+    jobs = db.scalars(select(GarageHelpRequest).where(
+        GarageHelpRequest.garage_id == garage.id,
+        GarageHelpRequest.status.in_(["approved", "in_progress", "completed"]),
+    ).order_by(GarageHelpRequest.updated_at.desc()).limit(50)).all()
+    return ApiResponse(message="Garage jobs loaded", data=[request_data(job, garage) for job in jobs])
