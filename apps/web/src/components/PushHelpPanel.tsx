@@ -76,7 +76,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
       socket.onmessage = event => {
         try { const payload = JSON.parse(event.data); if (payload.type === "request.updated") setRequest(payload.data as HelpRequest); } catch { /* ignore malformed frames */ }
       };
-      socket.onclose = () => { if (!stopped) retry = window.setTimeout(connect, 3000); };
+      socket.onclose = event => { if (!stopped && ![1000, 4401, 4403, 4404].includes(event.code)) retry = window.setTimeout(connect, 3000); };
     };
     connect();
     return () => { stopped = true; if (retry) window.clearTimeout(retry); socket?.close(); };
