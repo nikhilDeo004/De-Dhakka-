@@ -29,7 +29,7 @@ open -> accepted -> arrived -> in_progress -> completed
   +---------+----------+ -> cancelled (rider only, before work starts)
 ```
 
-Expired requests are not shown to helpers and cannot be accepted. The initial matching radius is 1 km; automatic radius expansion is not yet implemented.
+Expired requests are not shown to helpers and cannot be accepted. The matching radius expands automatically while a request remains open: 1 km for the first 3 minutes, 3 km from 3–6 minutes, and 5 km from 6 minutes until expiry. Expansion is calculated at read/match time; no background worker is required. A helper\u0027s configured service radius remains a hard cap.
 
 ## Database
 
@@ -44,7 +44,7 @@ alembic upgrade head
 
 - Matching currently uses a Haversine distance calculation over up to 100 recent open requests. It does not yet use a PostGIS spatial index or push notifications.
 - Helper location freshness is checked at 15 minutes; a background location update strategy and explicit helper privacy controls still need product review.
-- There is no realtime websocket, push/SMS alert, radius expansion worker, contact relay, payment collection/verification, rating, dispute or SOS workflow yet.
+- There is no realtime websocket, push/SMS alert, contact relay, payment collection/verification, rating, dispute or SOS workflow yet. Radius expansion is implemented as elapsed-time matching logic, not a background worker.
 - The offered amount is only stored as a rider/helper agreement. It is not charged by De Dhakka! and payment is not verified by this API. The proposed 100% helper fare / direct UPI arrangement remains subject to product and legal review.
 - Add automated integration tests, rate limits, audit events, and request expiry cleanup before a public pilot.
 - In an emergency, users must call 112; this service does not guarantee emergency response or helper conduct.
