@@ -12,7 +12,7 @@ from app.core.responses import ApiResponse
 from app.models.garage import GarageProfile
 from app.models.garage_help import GarageHelpRequest
 from app.models.user import User
-from app.schemas.garage_help import GarageDecision, GarageHelpCreate, GarageJobStatus, GarageQuote
+from app.schemas.garage_help import GarageCancel, GarageDecision, GarageHelpCreate, GarageJobStatus, GarageQuote
 
 router = APIRouter(prefix="/garage-help", tags=["garage help"])
 
@@ -201,3 +201,20 @@ def update_job_status(request_id: uuid.UUID, payload: GarageJobStatus, user: Use
     db.commit()
     db.refresh(job)
     return ApiResponse(message=f"Garage job marked {payload.status}", data=request_data(job, garage))
+
+
+@router.post("/requests/{request_id}/cancel", response_model=ApiResponse[dict])
+def cancel_garage_request(request_id: uuid.UUID, payload: GarageCancel, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    job = db.get(GarageHelpRequest, request_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Garage Help request not found")
+    if job.rider_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the requesting rider can cancel this request")
+    if job.status not in ("requested", "quoted", "approved"):
+        raise HTTPException(status_code=409, detail="A Garage Help request cannot be cancelled after work has started or finished")
+    job.status = "cancelled"
+    job.cancellation_reason = payload.reason.strip() if payload.reason else "Cancelled by rider"
+    garage = db.get(GarageProfile, job.garage_id)
+    db.commit()
+    db.refresh(job)
+    return ApiResponse(message="Garage Help request cancelled", data=request_data(job, garage))
