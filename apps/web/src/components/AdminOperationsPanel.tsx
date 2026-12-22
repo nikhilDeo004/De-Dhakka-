@@ -6,12 +6,14 @@ type Overview = { members_total: number; members_active: number; garages_pending
 type Garage = { id: string; business_name: string; contact_phone: string; address: string; verification_status: string };
 type Incident = { id: string; incident_type: string; description: string; status: string; location_label: string | null; created_at: string };
 type Member = { id: string; full_name: string; phone: string | null; role: string; is_active: boolean; created_at: string };
+type AuditAction = { id: string; action_type: string; target_type: string; target_id: string; reason: string; created_at: string };
 
 export default function AdminOperationsPanel({ accessToken }: { accessToken: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [garages, setGarages] = useState<Garage[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [actions, setActions] = useState<AuditAction[]>([]);
   const [note, setNote] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,12 +21,12 @@ export default function AdminOperationsPanel({ accessToken }: { accessToken: str
   const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
 
   const load = useCallback(async () => {
-    const paths = ["/admin/overview", "/members/admin/garages", "/safety/admin/incidents", "/admin/members"];
+    const paths = ["/admin/overview", "/members/admin/garages", "/safety/admin/incidents", "/admin/members", "/admin/actions"];
     const responses = await Promise.all(paths.map(path => fetch(API + path, { headers })));
     const bodies = await Promise.all(responses.map(response => response.json()));
     const failed = responses.findIndex(response => !response.ok);
     if (failed >= 0) throw new Error(bodies[failed].detail || bodies[failed].message || "Could not load admin data");
-    setOverview(bodies[0].data); setGarages(bodies[1].data); setIncidents(bodies[2].data); setMembers(bodies[3].data);
+    setOverview(bodies[0].data); setGarages(bodies[1].data); setIncidents(bodies[2].data); setMembers(bodies[3].data); setActions(bodies[4].data);
   }, [accessToken]);
 
   useEffect(() => { void load().catch(e => setError(e.message)); }, [load]);
