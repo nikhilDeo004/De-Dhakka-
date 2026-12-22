@@ -114,6 +114,27 @@ def nearby_requests(user: User = Depends(current_user), db: Session = Depends(ge
     return ApiResponse(message="Nearby requests loaded", data=matches)
 
 
+@router.put("/requests/{request_id}/location", response_model=ApiResponse[dict])
+def update_assigned_helper_location(
+    request_id: uuid.UUID,
+    payload: LocationUpdate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    job = db.get(PushHelpRequest, request_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if job.helper_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the assigned helper can share location for this request")
+    if job.status not in ("accepted", "arrived"):
+        raise HTTPException(status_code=409, detail="Location sharing is available only while travelling to the rider")
+    user.current_latitude = payload.latitude
+    user.current_longitude = payload.longitude
+    user.location_updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return ApiResponse(message="Helper location shared", data={"updated": True})
+
+
 @router.get("/requests/{request_id}", response_model=ApiResponse[dict])
 def get_request(request_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     job = db.get(PushHelpRequest, request_id)
