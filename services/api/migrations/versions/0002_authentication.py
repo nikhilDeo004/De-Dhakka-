@@ -17,7 +17,7 @@ def upgrade() -> None:
         sa.Column("email", sa.String(320), nullable=True),
         sa.Column("full_name", sa.String(120), nullable=False),
         sa.Column("upi_id", sa.String(120), nullable=True),
-        sa.Column("role", sa.String(20), nullable=False, server_default="member"),
+        sa.Column("role", sa.String(20), nullable=False, server_default="rider"),
         sa.Column("language", sa.String(20), nullable=False, server_default="mix"),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("phone_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
