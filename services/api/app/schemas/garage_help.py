@@ -23,3 +23,7 @@ class GarageDecision(BaseModel):
 
 class GarageJobStatus(BaseModel):
     status: str = Field(pattern="^(in_progress|completed)$")
+
+
+class GarageCancel(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
