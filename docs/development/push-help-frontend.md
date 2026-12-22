@@ -16,7 +16,7 @@ The signed-in member view includes the first Push Help web experience.
 ## Current limitations
 - The browser geolocation permission is required for request creation and helper matching.
 - Location is shared on explicit actions; there is no background or continuous tracking.
-- Nearby requests and rider status are refreshed manually; real-time events and push notifications are not implemented.
+- While the screen is open, rider and assigned-helper status refresh about every 10 seconds; the nearby helper list refreshes about every 15 seconds. This is polling, not WebSocket-based real-time delivery. Push notifications are not implemented.
 - The helper dashboard keeps its accepted task in component state; refreshing the page loses that local task view, although the server-side assignment remains.
 - Licence fields are collected but are not independently verified. UPI payment is arranged directly and is not collected or confirmed by the API.
 - The OTP development adapter and browser session storage are not production-ready authentication infrastructure.
