@@ -24,7 +24,7 @@ jobs:
       - run: python -m compileall -q app
       - run: python -c "from app.main import app; print(app.title)"
       - run: alembic -c alembic.ini heads
-      - run: pytest -q
+      - run: PYTHONPATH=. pytest -q
   web:
     name: Frontend production build
     runs-on: ubuntu-latest
