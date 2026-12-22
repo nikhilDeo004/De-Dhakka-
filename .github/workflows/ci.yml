@@ -22,6 +22,8 @@ jobs:
           cache-dependency-path: services/api/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m compileall -q app
+      - run: python -c "from app.main import app; print(app.title)"
+      - run: alembic -c alembic.ini heads
 
   web:
     name: Frontend production build
