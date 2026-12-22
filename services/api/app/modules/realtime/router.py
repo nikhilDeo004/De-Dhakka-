@@ -29,7 +29,7 @@ async def authenticated_user(websocket: WebSocket, db: Session) -> tuple[User, i
         user = db.get(User, uuid.UUID(claims["sub"]))
         expiry = int(claims["exp"])
         return (user, expiry) if user and user.is_active else None
-    except (asyncio.TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+    except (asyncio.TimeoutError, ValueError, KeyError, TypeError, AttributeError, json.JSONDecodeError):
         return None
 
 
