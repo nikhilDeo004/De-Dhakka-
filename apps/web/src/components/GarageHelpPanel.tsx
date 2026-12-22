@@ -62,12 +62,23 @@ export default function GarageHelpPanel({ accessToken, role }: Props) {
     const timer = window.setInterval(() => { void loadIncoming().catch(() => undefined); }, 15000);
     return () => window.clearInterval(timer);
   }, [role, loadIncoming]);
+  // Live status stream for the rider's active Garage Help request.
   useEffect(() => {
     if (!request || !["requested", "quoted", "approved", "in_progress"].includes(request.status)) return;
-    const timer = window.setInterval(async () => {
-      try { setRequest(await api<Job>(accessToken, `/garage-help/requests/${request.id}`)); } catch { /* keep last state */ }
-    }, 10000);
-    return () => window.clearInterval(timer);
+    let socket: WebSocket | null = null;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      const wsBase = API.replace(/^http/, "ws").replace(/\\/api\\/v1\\/?$/, "");
+      socket = new WebSocket(`${wsBase}/ws/garage-help/requests/${request.id}`);
+      socket.onopen = () => socket?.send(JSON.stringify({ access_token: accessToken }));
+      socket.onmessage = event => {
+        try { const payload = JSON.parse(event.data); if (payload.type === "request.updated") setRequest(payload.data as Job); } catch { /* ignore malformed frames */ }
+      };
+      socket.onclose = () => { if (!stopped) retry = window.setTimeout(connect, 3000); };
+    };
+    connect();
+    return () => { stopped = true; if (retry) window.clearTimeout(retry); socket?.close(); };
   }, [accessToken, request?.id, request?.status]);
 
   async function register(event: FormEvent<HTMLFormElement>) {
