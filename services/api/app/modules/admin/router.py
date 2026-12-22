@@ -12,6 +12,7 @@ from app.models.admin_action import AdminAction
 from app.models.garage import GarageProfile
 from app.models.safety import SafetyIncident
 from app.models.user import User
+from app.modules.notifications.service import notify
 from app.schemas.admin import IncidentReview, MemberModeration
 
 router = APIRouter(prefix="/admin", tags=["admin operations"])
@@ -84,6 +85,7 @@ def review_incident(incident_id: uuid.UUID, payload: IncidentReview, admin: User
     incident.reviewed_by = admin.id
     incident.reviewed_at = datetime.now(timezone.utc)
     db.add(AdminAction(admin_user_id=admin.id, action_type="safety_incident_reviewed", target_type="safety_incident", target_id=str(incident.id), reason=payload.review_note or "Incident status updated", details={"status": payload.status}))
+    notify(db, incident.reporter_user_id, "safety_incident_update", "Safety report updated", f"Your safety incident is now marked {payload.status.replace(chr(95), chr(32))}.", {"incident_id": str(incident.id), "status": payload.status})
     db.commit()
     db.refresh(incident)
     return ApiResponse(message="Safety incident review updated", data={
