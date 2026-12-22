@@ -15,6 +15,7 @@ Garage registration accepts optional `latitude` and `longitude` (both or neither
 1. `POST /api/v1/garage-help/requests` selects one garage and submits issue, service, vehicle and rider location.
 2. `GET /api/v1/garage-help/requests/{request_id}` polls the request and quote.
 3. `PATCH /api/v1/garage-help/requests/{request_id}/decision` with `approve` or `decline`.
+4. `POST /api/v1/garage-help/requests/{request_id}/cancel` can cancel a request before work starts.
 
 ## Garage flow
 
@@ -26,7 +27,7 @@ Garage registration accepts optional `latitude` and `longitude` (both or neither
 
 `requested → quoted → approved → in_progress → completed`
 
-A rider can decline a quote, which marks the request `cancelled`. A rider can have only one active Garage Help request at a time.
+A rider can decline a quote or cancel a request before work starts; both mark it `cancelled`. A rider can have only one active Garage Help request at a time.
 
 ## Current limitations
 
