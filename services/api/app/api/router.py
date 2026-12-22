@@ -6,6 +6,7 @@ from app.modules.members.router import router as members_router
 from app.modules.push_help.router import router as push_help_router
 from app.modules.garage_help.router import router as garage_help_router
 from app.modules.notifications.router import router as notifications_router
+from app.modules.safety.router import router as safety_router
 
 api_router = APIRouter()
 api_router.include_router(health_router, tags=["system"])
@@ -14,3 +15,4 @@ api_router.include_router(members_router, prefix="/api/v1")
 api_router.include_router(push_help_router, prefix="/api/v1")
 api_router.include_router(garage_help_router, prefix="/api/v1")
 api_router.include_router(notifications_router, prefix="/api/v1")
+api_router.include_router(safety_router, prefix="/api/v1")
