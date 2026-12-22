@@ -4,6 +4,7 @@ from app.models.garage import GarageProfile
 from app.models.garage_help import GarageHelpRequest
 from app.models.notification import Notification
 from app.models.push_help import PushHelpRequest
+from app.models.safety import EmergencyContact, SafetyIncident
 from app.models.user import User
 
-__all__ = ["Base", "User", "OTPChallenge", "RefreshSession", "GarageProfile", "PushHelpRequest", "GarageHelpRequest", "Notification"]
+__all__ = ["Base", "User", "OTPChallenge", "RefreshSession", "GarageProfile", "PushHelpRequest", "GarageHelpRequest", "Notification", "EmergencyContact", "SafetyIncident"]
