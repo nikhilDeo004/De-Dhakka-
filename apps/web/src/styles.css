@@ -288,3 +288,8 @@ a { color: inherit; text-decoration: none; }
 .admin-member-entry { display:flex; justify-content:space-between; align-items:center; gap:12px; }.admin-member-entry>span { display:grid; gap:4px; }.admin-member-entry button { flex:none; }
 .admin-feedback,.admin-error { font-size:10px; font-weight:700; }.admin-feedback { color:#287a46; }.admin-error { color:#b42318; }
 @media(max-width:650px) { .admin-ops-heading { align-items:flex-start; flex-direction:column; }.admin-metrics { grid-template-columns:1fr 1fr; }.admin-ops-grid { grid-template-columns:1fr; }.admin-members-card { grid-column:auto; }.admin-ops-card { padding:15px; } }
+
+.live-location-card { display:grid; gap:6px; margin:12px 0; padding:12px; border:1px dashed #d18a45; background:#fff1de; font-size:10px; }
+.live-location-card strong { font:12px 'Archivo Black',sans-serif; }
+.live-location-card span { color:#5d5b57; }
+.live-location-card a { width:max-content; color:#1d2024; font-weight:800; text-decoration:underline; }
