@@ -69,7 +69,7 @@ export default function GarageHelpPanel({ accessToken, role }: Props) {
     let retry: number | undefined;
     let stopped = false;
     const connect = () => {
-      const wsBase = API.replace(/^http/, "ws").replace(/\\/api\\/v1\\/?$/, "");
+      const wsBase = API.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "");
       socket = new WebSocket(`${wsBase}/ws/garage-help/requests/${request.id}`);
       socket.onopen = () => socket?.send(JSON.stringify({ access_token: accessToken }));
       socket.onmessage = event => {
