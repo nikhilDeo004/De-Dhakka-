@@ -15,7 +15,7 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True, nullable=True)
     full_name: Mapped[str] = mapped_column(String(120))
     upi_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    role: Mapped[str] = mapped_column(String(20), default="member", nullable=False)
+    role: Mapped[str] = mapped_column(String(20), default="rider", nullable=False)
     language: Mapped[str] = mapped_column(String(20), default="mix", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
