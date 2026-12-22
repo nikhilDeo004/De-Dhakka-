@@ -33,6 +33,16 @@ def overview(_: User = Depends(require_roles("admin")), db: Session = Depends(ge
     })
 
 
+@router.get("/actions", response_model=ApiResponse[list[dict]])
+def list_admin_actions(_: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    items = db.scalars(select(AdminAction).order_by(AdminAction.created_at.desc()).limit(100)).all()
+    return ApiResponse(message="Admin audit log loaded", data=[{
+        "id": str(item.id), "action_type": item.action_type, "target_type": item.target_type,
+        "target_id": item.target_id, "reason": item.reason, "details": item.details,
+        "created_at": item.created_at,
+    } for item in items])
+
+
 @router.get("/members", response_model=ApiResponse[list[dict]])
 def list_members(_: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
     items = db.scalars(select(User).order_by(User.created_at.desc()).limit(200)).all()
