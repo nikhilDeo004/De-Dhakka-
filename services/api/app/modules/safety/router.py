@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user, require_roles
@@ -35,8 +35,8 @@ def list_contacts(user: User = Depends(current_user), db: Session = Depends(get_
 
 @router.post("/emergency-contacts", response_model=ApiResponse[dict], status_code=201)
 def add_contact(payload: EmergencyContactCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    count = db.scalar(select(EmergencyContact).where(EmergencyContact.user_id == user.id).limit(6))
-    if count is not None:
+    count = db.scalar(select(func.count()).select_from(EmergencyContact).where(EmergencyContact.user_id == user.id)) or 0
+    if count >= 5:
         raise HTTPException(status_code=409, detail="You can save up to 5 emergency contacts")
     existing = db.scalar(select(EmergencyContact).where(EmergencyContact.user_id == user.id, EmergencyContact.phone == payload.phone))
     if existing:
