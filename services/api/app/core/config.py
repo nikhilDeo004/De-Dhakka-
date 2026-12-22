@@ -1,5 +1,8 @@
 from functools import lru_cache
-from pydantic import model_validator\nfrom pydantic_settings import BaseSettings, SettingsConfigDict
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     app_name: str = "De Dhakka! API"
@@ -18,12 +21,20 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    @model_validator(mode="after")
+    def validate_production_secrets(self):
+        if self.app_env.lower() == "production" and (self.secret_key.startswith("dev_only") or len(self.secret_key) < 32):
+            raise ValueError("Production requires a unique SECRET_KEY of at least 32 characters")
+        return self
+
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
 
 settings = get_settings()

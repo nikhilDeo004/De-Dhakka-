@@ -89,7 +89,7 @@ def google_login(payload: GoogleLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Verified Google email required")
     user = db.scalar(select(User).where(User.google_sub == subject)) or db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, google_sub=subject, full_name=info.get("name", "De Dhakka member"), role="member")
+        user = User(email=email, google_sub=subject, full_name=info.get("name", "De Dhakka member"), role="rider")
         db.add(user)
     else:
         user.google_sub = subject
