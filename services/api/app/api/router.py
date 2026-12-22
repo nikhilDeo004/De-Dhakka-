@@ -8,6 +8,7 @@ from app.modules.garage_help.router import router as garage_help_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.safety.router import router as safety_router
 from app.modules.admin.router import router as admin_router
+from app.modules.payments.router import router as payments_router
 
 api_router = APIRouter()
 api_router.include_router(health_router, tags=["system"])
