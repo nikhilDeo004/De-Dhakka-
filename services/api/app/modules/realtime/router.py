@@ -15,7 +15,7 @@ from app.models.user import User
 router = APIRouter(tags=["realtime"])
 
 
-async def authenticated_user(websocket: WebSocket, db: Session) -> User | None:
+async def authenticated_user(websocket: WebSocket, db: Session) -> tuple[User, int] | None:
     try:
         raw = await asyncio.wait_for(websocket.receive_text(), timeout=8)
         token = json.loads(raw).get("access_token")
@@ -26,7 +26,7 @@ async def authenticated_user(websocket: WebSocket, db: Session) -> User | None:
             return None
         user_id = uuid.UUID(claims["sub"])
         user = db.get(User, user_id)
-        return user if user and user.is_active else None
+        expiry = int(claims["exp"])\n        return (user, expiry) if user and user.is_active else None
     except (asyncio.TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         return None
 
