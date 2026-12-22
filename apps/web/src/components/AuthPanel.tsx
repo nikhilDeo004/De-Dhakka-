@@ -139,6 +139,7 @@ export default function AuthPanel() {
       </div>
       <div className="auth-card">
         {stage === "signed" && member ? (
+          <>
           <div className="auth-success">
             <CheckCircle2 size={38} />
             <p className="eyebrow">WELCOME, BHIDU</p>
@@ -147,6 +148,7 @@ export default function AuthPanel() {
             <button type="button" className="auth-back" onClick={() => { sessionStorage.removeItem("dd_access_token"); sessionStorage.removeItem("dd_refresh_token"); setAccessToken(""); setMember(null); setStage("details"); }}>Sign out</button>
           </div>
           <PushHelpPanel accessToken={accessToken} role={member.role} />
+          </>
         ) : (
           <>
             <div className="auth-card-head"><span>DE DHAKKA! / MEMBER ACCESS</span><span>✳</span></div>
