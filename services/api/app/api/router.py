@@ -3,8 +3,10 @@ from fastapi import APIRouter
 from app.modules.health.router import router as health_router
 from app.modules.auth.router import router as auth_router
 from app.modules.members.router import router as members_router
+from app.modules.push_help.router import router as push_help_router
 
 api_router = APIRouter()
 api_router.include_router(health_router, tags=["system"])
 api_router.include_router(auth_router, prefix="/api/v1")
 api_router.include_router(members_router, prefix="/api/v1")
+api_router.include_router(push_help_router, prefix="/api/v1")
