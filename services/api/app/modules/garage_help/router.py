@@ -220,7 +220,7 @@ def cancel_garage_request(request_id: uuid.UUID, payload: GarageCancel, user: Us
     return ApiResponse(message="Garage Help request cancelled", data=request_data(job, garage))
 
 
-@router.get("/requests/mine", response_model=ApiResponse[list[dict]])
+@router.get("/jobs/mine", response_model=ApiResponse[list[dict]])
 def my_garage_jobs(user: User = Depends(require_roles("garage")), db: Session = Depends(get_db)):
     garage = db.scalar(select(GarageProfile).where(
         GarageProfile.owner_user_id == user.id,
