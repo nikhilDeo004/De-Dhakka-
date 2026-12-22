@@ -11,21 +11,12 @@ from app.core.database import get_db
 from app.core.responses import ApiResponse
 from app.models.push_help import PushHelpRequest
 from app.models.user import User
+from app.modules.push_help.matching import current_matching_radius, effective_request_status
 from app.schemas.push_help import CancelRequest, LocationUpdate, PushHelpCreate, StatusUpdate
 
 router = APIRouter(prefix="/push-help", tags=["push help"])
 REQUEST_TTL_MINUTES = 15
 INITIAL_MATCH_RADIUS_M = 1000
-MAX_MATCH_RADIUS_M = 5000
-
-def current_matching_radius(job: PushHelpRequest, now: datetime) -> int:
-    """Expand the request radius in bounded steps while it remains open."""
-    elapsed_minutes = max(0, (now - job.created_at).total_seconds() / 60) if job.created_at else 0
-    if elapsed_minutes >= 6:
-        return MAX_MATCH_RADIUS_M
-    if elapsed_minutes >= 3:
-        return 3000
-    return INITIAL_MATCH_RADIUS_M
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -37,6 +28,8 @@ def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def request_data(job: PushHelpRequest, include_location: bool = True) -> dict:
+    now = datetime.now(timezone.utc)
+    status = effective_request_status(job.status, job.expires_at, now)
     data = {
         "id": str(job.id),
         "rider_id": str(job.rider_id),
@@ -45,8 +38,8 @@ def request_data(job: PushHelpRequest, include_location: bool = True) -> dict:
         "location_label": job.location_label,
         "destination_label": job.destination_label,
         "offered_fare_inr": job.offered_fare_inr,
-        "matching_radius_m": current_matching_radius(job, datetime.now(timezone.utc)) if job.status == "open" else job.matching_radius_m,
-        "status": job.status,
+        "matching_radius_m": current_matching_radius(job.created_at, now) if status == "open" else job.matching_radius_m,
+        "status": status,
         "created_at": job.created_at.isoformat() if job.created_at else None,
         "expires_at": job.expires_at.isoformat(),
     }
@@ -88,7 +81,7 @@ def create_request(payload: PushHelpCreate, user: User = Depends(current_user), 
         destination_label=payload.destination_label.strip() if payload.destination_label else None,
         offered_fare_inr=payload.offered_fare_inr,
         matching_radius_m=INITIAL_MATCH_RADIUS_M,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=REQUEST_TTL_MINUTES),
+        expires_at=now + timedelta(minutes=REQUEST_TTL_MINUTES),
     )
     db.add(job)
     db.commit()
@@ -111,7 +104,7 @@ def nearby_requests(user: User = Depends(current_user), db: Session = Depends(ge
     matches = []
     for job in jobs:
         distance = distance_m(user.current_latitude, user.current_longitude, job.latitude, job.longitude)
-        effective_radius = min(user.helper_radius_m, current_matching_radius(job, now))
+        effective_radius = min(user.helper_radius_m, current_matching_radius(job.created_at, now))
         if distance <= effective_radius:
             item = request_data(job, include_location=False)
             item["distance_m"] = round(distance)
@@ -139,7 +132,7 @@ def accept_request(request_id: uuid.UUID, user: User = Depends(current_user), db
     if job is None:
         raise HTTPException(status_code=404, detail="Request not found")
     distance = distance_m(user.current_latitude, user.current_longitude, job.latitude, job.longitude)
-    if user.id == job.rider_id or distance > min(user.helper_radius_m, current_matching_radius(job, now)):
+    if user.id == job.rider_id or distance > min(user.helper_radius_m, current_matching_radius(job.created_at, now)):
         raise HTTPException(status_code=403, detail="Request is outside your eligible service radius")
     result = db.execute(update(PushHelpRequest).where(
         PushHelpRequest.id == request_id,
@@ -185,6 +178,8 @@ def cancel_request(request_id: uuid.UUID, payload: CancelRequest, user: User = D
         raise HTTPException(status_code=404, detail="Request not found")
     if job.rider_id != user.id:
         raise HTTPException(status_code=403, detail="Only the rider who created this request can cancel it")
+    if job.status == "open" and job.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="This request has expired")
     if job.status not in ("open", "accepted", "arrived"):
         raise HTTPException(status_code=409, detail="A request cannot be cancelled after help has started or finished")
     job.status = "cancelled"
