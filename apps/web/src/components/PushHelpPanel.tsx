@@ -4,7 +4,7 @@ import { Bike, CheckCircle2, LoaderCircle, MapPin, RefreshCw, ShieldCheck, Users
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 type HelpRequest = {
   id: string; issue_description: string; location_label: string; destination_label?: string | null;
-  offered_fare_inr: number; status: string; distance_m?: number; created_at?: string;
+  offered_fare_inr: number; status: string; distance_m?: number; matching_radius_m?: number; effective_matching_radius_m?: number; created_at?: string;
 };
 type Props = { accessToken: string; role: string };
 const statusCopy: Record<string, string> = {
@@ -164,7 +164,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
       <article className="push-card">
         <div className="push-card-title"><MapPin size={19}/><h3>Madat pahije?</h3></div>
         {request && ["open", "accepted", "arrived", "in_progress"].includes(request.status) ? <div className="request-state">
-          <span className="push-status">{statusCopy[request.status] || request.status}</span><strong>{request.location_label}</strong><p>{request.issue_description}</p><p>Offer: ₹{request.offered_fare_inr}</p>
+          <span className="push-status">{statusCopy[request.status] || request.status}</span><strong>{request.location_label}</strong><p>{request.issue_description}</p><p>Offer: ₹{request.offered_fare_inr}</p><p>Search radius: {request.matching_radius_m ? (request.matching_radius_m / 1000).toFixed(0) : "1"} km</p>
           <button className="push-button push-button-light" type="button" onClick={refreshMyRequest} disabled={busy}><RefreshCw size={15}/> Refresh status</button>
           {request.status === "open" || request.status === "accepted" || request.status === "arrived" ? <button className="push-link" type="button" onClick={cancelRequest} disabled={busy}>Cancel request</button> : null}
         </div> : <form className="push-form" onSubmit={createRequest}>
@@ -190,7 +190,7 @@ export default function PushHelpPanel({ accessToken, role }: Props) {
           <p className="push-note"><ShieldCheck size={14}/> Helper mode is on. Refresh to share your current location and find requests within your service radius.</p>
           <button className="push-button" type="button" onClick={refreshHelper} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16}/> : <><RefreshCw size={15}/> Share location & find requests</>}</button>
           {helperTask && ["accepted", "arrived", "in_progress"].includes(helperTask.status) ? <div className="request-state helper-task"><span className="push-status">{statusCopy[helperTask.status]}</span><strong>{helperTask.issue_description}</strong><p>{helperTask.location_label} · ₹{helperTask.offered_fare_inr}</p>{helperTask.status === "accepted" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "arrived")}>Mark arrived</button> : null}{helperTask.status === "arrived" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "in_progress")}>Start helping</button> : null}{helperTask.status === "in_progress" ? <button className="push-button" type="button" disabled={busy} onClick={() => advance(helperTask.id, "completed")}>Mark completed</button> : null}</div> : null}
-          <div className="nearby-list">{nearby.length ? nearby.map(item => <div className="nearby-item" key={item.id}><div><strong>{item.issue_description}</strong><span>{item.location_label} · {item.distance_m ?? "—"} m away</span><b>₹{item.offered_fare_inr} offer</b></div><button type="button" onClick={() => accept(item.id)} disabled={busy}>Accept</button></div>) : <p className="push-empty">No requests loaded yet. Share your location to check nearby.</p>}</div>
+          <div className="nearby-list">{nearby.length ? nearby.map(item => <div className="nearby-item" key={item.id}><div><strong>{item.issue_description}</strong><span>{item.location_label} · {item.distance_m ?? "—"} m away · {((item.effective_matching_radius_m || item.matching_radius_m || 1000) / 1000).toFixed(0)} km search</span><b>₹{item.offered_fare_inr} offer</b></div><button type="button" onClick={() => accept(item.id)} disabled={busy}>Accept</button></div>) : <p className="push-empty">No requests loaded yet. Share your location to check nearby.</p>}</div>
         </>}
       </article>
     </div>
