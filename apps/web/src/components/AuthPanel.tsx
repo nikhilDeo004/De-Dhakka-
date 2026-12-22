@@ -4,6 +4,7 @@ import PushHelpPanel from "./PushHelpPanel";
 import GarageHelpPanel from "./GarageHelpPanel";
 import NotificationsInbox from "./NotificationsInbox";
 import SafetyPanel from "./SafetyPanel";
+import AdminOperationsPanel from "./AdminOperationsPanel";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
@@ -152,6 +153,7 @@ export default function AuthPanel() {
           </div>
           <NotificationsInbox accessToken={accessToken} />
           <SafetyPanel accessToken={accessToken} />
+          {member.role === "admin" && <AdminOperationsPanel accessToken={accessToken} />}
           <PushHelpPanel accessToken={accessToken} role={member.role} />
           <GarageHelpPanel accessToken={accessToken} role={member.role} />
           </>
